@@ -71,12 +71,15 @@ Test compose configuration:
     - docker compose ps
     - docker compose exec waldur-mastermind-worker status
     - docker compose exec waldur-mastermind-worker waldur createstaffuser -u admin -p password -e admin@example.com
-    # logger must read the docker socket and write files. The group folder
-    # follows the image path ("mirror" here), so search for the file instead of
-    # spelling out its path.
-    - docker compose logs logger
-    - if docker compose logs logger | grep -i "permission denied"; then exit 1; fi
-    - docker compose exec logger sh -c 'find /srv/logs -name waldur-mastermind-worker.log -size +0 | grep .'
+    # Docker's rotated json-file log is the only copy of container output, so
+    # every service, in every profile, must use it with a size limit.
+    - >-
+      docker compose --profile '*' config --format json
+      | jq -e '[.services | to_entries[]
+      | select(.value.logging.driver != "json-file" or .value.logging.options["max-size"] == null)
+      | .key] | if length > 0 then error("Services without rotated json-file logging: \(.)") else true end'
+    - docker inspect -f '{{.HostConfig.LogConfig}}' waldur-mastermind-worker | grep max-size
+    - docker compose logs waldur-mastermind-worker | grep .
     # Using `docker` host due to docker networking model:
     # Accessing directly to the `dind` service
     - curl -k -i https://docker | grep 200
@@ -110,7 +113,7 @@ Test compose configuration:
     # A Host Caddy does not serve gets its connection closed, not an empty 200
     - 'if curl -k -s -o /dev/null -H "Host: unknown.example" https://docker/; then echo "an unknown Host was answered"; exit 1; fi'
   before_script:
-    - apk add curl
+    - apk add curl jq
     - |
       if [ "$TRIGGER_PROJECT_NAME" == "waldur-mastermind" ]; then
         export WALDUR_MASTERMIND_IMAGE_TAG=${TRIGGER_IMAGE_TAG}

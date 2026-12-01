@@ -93,8 +93,8 @@ x-mastermind-hosts:
   - ${EXTRA_HOST}
 
 # Docker's own log of each container (`docker logs`), rotated so that it cannot
-# fill the disk. The logger service keeps its own copy under LOG_FOLDER, which
-# it rotates separately. See .env.example.
+# fill the disk. This is the only copy of the logs, so every service uses it.
+# See .env.example, and "Logs" in README.md for other logging drivers.
 x-logging:
   &default-logging
   driver: json-file
@@ -775,30 +775,6 @@ services:
           enabled: ${WALDUR_MATRIX_TURN_ENABLED:-false}
           domain: ${WALDUR_DOMAIN:-localhost}
           udp_port: 443
-
-  logger:
-    image: '${DOCKER_REGISTRY_PREFIX}umputun/docker-logger:v1.4.1'
-    container_name: "logger"
-    hostname: "logger"
-    restart: always
-    logging:
-      driver: json-file
-      options:
-          max-size: "10m"
-          max-file: "5"
-    environment:
-        - LOG_FILES=true
-        - LOG_SYSLOG=false
-        - MAX_FILES=10
-        - MAX_SIZE=50
-        - MAX_AGE=365
-        - MIX_ERR=true
-        - DEBUG=false
-        - TIME_ZONE=UTC
-        - INCLUDE=waldur-db,waldur-queue,waldur-mastermind-db-migration,waldur-mastermind-whitelabeling-init,waldur-mastermind-worker,waldur-mastermind-beat,waldur-mastermind-api,waldur-mastermind-web-shell,waldur-mastermind-mcp,waldur-homeport,caddy,keycloak,keycloak-db,waldur-matrix-init,waldur-matrix-register,waldur-matrix-bot,tuwunel,livekit,livekit-credentials-check
-    volumes:
-        - ${LOG_FOLDER}:/srv/logs
-        - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   caddy_data:

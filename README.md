@@ -63,24 +63,49 @@ docker compose down
 
 ## Logs
 
-Logs emitted by the containers are collected and saved in the `waldur_logs` folder. You can change the location by
-editing environment variable (`.env`) and updating `LOG_FOLDER` value.
+Containers log to Docker's `json-file` driver. Read the logs with:
 
-The log files are owned by `root`. New log files are created with mode `0600` and new subfolders with
-mode `0750`, so reading them on the host requires `root`. Files and folders created before the upgrade
-to `docker-logger` v1.4.1 keep their old modes (`0644` and `0755`).
+```bash
+docker compose logs -f waldur-mastermind-api
+docker compose logs --since 1h waldur-mastermind-worker
+```
 
-The `logger` container resets the ownership of everything under `LOG_FOLDER` to `root` every time it
-starts. That includes automatic restarts under `restart: always`, so ownership changed on the host,
-for example for a log shipper, does not last. Give such a reader access through `root` group
-membership or ACLs instead.
+Each container's log is rotated at `DOCKER_LOG_MAX_SIZE` (default `50m`), keeping
+`DOCKER_LOG_MAX_FILE` files (default `5`), so each container uses at most about
+250 MB of disk for it by default. The settings are in `.env`; containers pick up
+a change when they are recreated (`docker compose up -d`).
 
-Each time `logger` starts, it re-reads the last 10 lines of every container it follows, so a restart
-repeats up to 10 lines per log file.
+To keep logs longer or collect them centrally, use another
+[Docker logging driver](https://docs.docker.com/engine/logging/configure/)
+(`journald`, `syslog`, `fluentd`, `gelf`, ...), or point a log shipper at the
+json-file logs (`docker inspect --format '{{.LogPath}}' <container>`). Setting
+a driver in `/etc/docker/daemon.json` has no effect here: `docker-compose.yml`
+sets `json-file` on every service.
 
-Docker also keeps its own log of each container, the one `docker logs` shows. It is rotated at
-`DOCKER_LOG_MAX_SIZE` (default `50m`), keeping `DOCKER_LOG_MAX_FILE` files (default `5`) per
-container, so each container uses at most about 250 MB of disk for it by default.
+Change the driver in `docker-compose.override.yml` instead, which Compose reads
+next to `docker-compose.yml` and which git does not track, so upgrades do not
+conflict with it. List every service there; `docker compose --profile '*'
+config --services` prints them. When the driver changes, Compose drops the
+`json-file` options. For example, to send the logs to the host's journal:
+
+```yaml
+x-journald:
+  &journald
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
+services:
+  waldur-db:
+    logging: *journald
+  waldur-queue:
+    logging: *journald
+  # ... and so on for every service
+```
+
+Then read them with `journalctl CONTAINER_NAME=waldur-mastermind-api`.
+Retention follows the journal's own settings. `docker compose logs` keeps
+working with `journald`.
 
 ## Known issues
 
@@ -151,9 +176,7 @@ it; this lists the services that still mount it:
 docker compose config --format json | python3 -c 'import json, sys; print([n for n, s in json.load(sys.stdin)["services"].items() if "/var/run/docker.sock" in [v.get("source") for v in s.get("volumes", [])]])'
 ```
 
-It should print `['logger']` only. The `logger` service keeps the socket on
-purpose: it reads the other containers' logs through it. It runs no Waldur
-code and takes no requests.
+It should print `[]`.
 
 If the override file also mounts the terms of service and privacy policy (see
 below), list the `tmpfs` entry next to those mounts under
@@ -180,9 +203,13 @@ git fetch --tags
 git checkout <new release tag>
 # set the image tags in .env, then:
 docker compose pull
-docker compose down
+docker compose down --remove-orphans
 docker compose up -d
 ```
+
+`--remove-orphans` also removes containers of services that the new release no
+longer defines. Pass the same `-f` files and `--profile` flags you run the stack
+with, or Compose treats their containers as orphans too.
 
 If you have changed files the repository tracks, such as
 `config/waldur-mastermind/override.conf.py` or `whitelabeling.yaml`, `git
@@ -217,6 +244,31 @@ Recently added or renamed:
 - `languages.yaml` — added. Must exist; ships fully commented out, which is a
   valid empty file. It seeds the language list on first start only, so language
   toggles changed in the UI are no longer reverted on restart.
+
+### Logger service removed
+
+The `logger` service and the `LOG_FOLDER` setting are gone; container logs stay
+in Docker's own rotated logs (see [Logs](#logs)). When upgrading from a release
+that had it:
+
+- Remove the old `logger` container. A plain `docker compose down` leaves it
+  running now that `docker-compose.yml` no longer defines it, so either use
+  `--remove-orphans` as shown above, or remove just this container, then its
+  image:
+
+  ```bash
+  docker rm -f logger
+  docker image rm umputun/docker-logger:v1.4.1
+  ```
+
+  With `DOCKER_REGISTRY_PREFIX` set, add the prefix to the image name;
+  `docker images | grep docker-logger` shows it.
+
+- Nothing writes to the `waldur_logs` folder any more. Archive or delete it; its
+  files are owned by `root`, so this needs `sudo`.
+- A log shipper reading `waldur_logs` must move to a Docker logging driver or to
+  the json-file logs, as described in [Logs](#logs).
+- Remove `LOG_FOLDER` from your `.env`; nothing reads it.
 
 ## Upgrade Instructions for PostgreSQL Images
 

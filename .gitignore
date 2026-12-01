@@ -2,6 +2,8 @@
 .idea
 pgsql
 waldur_libs
+# Old log folder of the removed log collector. Kept ignored so that the folder
+# left on existing checkouts does not show up as untracked.
 waldur_logs
 .env
 .matrix-screenshots/
