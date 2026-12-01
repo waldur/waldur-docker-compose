@@ -6,7 +6,7 @@ Reference Docker Compose stack that runs the full Waldur platform locally (or on
 
 ```text
 waldur-docker-compose/
-├── docker-compose.yml             # 14-service stack
+├── docker-compose.yml             # 21-service stack
 ├── .env.example                   # Tunable knobs (image tags, ports, domain, secrets, registry prefix)
 ├── Caddyfile                      # Reverse proxy / TLS termination config (used by caddy-router service)
 ├── config/                        # Bind-mounted into containers
@@ -25,7 +25,7 @@ waldur-docker-compose/
 
 ## Service map
 
-The 14 services in `docker-compose.yml`:
+The core and Keycloak services in `docker-compose.yml` (21 services in all, counting the `web-shell`, `mcp`, `matrix` and `matrix-rtc` profiles):
 
 | Service | Image (`${DOCKER_REGISTRY_PREFIX}` prefix) | Purpose |
 |---|---|---|
@@ -41,7 +41,6 @@ The 14 services in `docker-compose.yml`:
 | `caddy-router` | `library/caddy:2` | TLS / reverse proxy, listens on `${WALDUR_HTTP_PORT}` / `${WALDUR_HTTPS_PORT}` |
 | `keycloak` | `quay.io/keycloak/keycloak` (profile: `keycloak`) | Optional IdP |
 | `keycloak-db` | postgres (profile: `keycloak`) | Keycloak's separate DB |
-| `logger` | logging sidecar | Collects container logs into `${LOG_FOLDER}` |
 | `default` | profile placeholder | Activates the non-optional services |
 
 All mastermind services share `*default-mastermind-env` anchor for env variables — change the anchor once, every mastermind service inherits.
@@ -80,7 +79,7 @@ docker compose down -v
 
 ## Profiles
 
-- **Default** (no `--profile`): runs the core 12 services.
+- **Default** (no `--profile`): runs the core 10 services.
 - **`--profile keycloak`**: also starts `keycloak` and `keycloak-db` with the realm in `config/keycloak/realm.json` and the custom mapper jar from `libraries/`.
 
 ## `.env` knobs that matter
@@ -91,7 +90,8 @@ docker compose down -v
 | `WALDUR_DOMAIN` | `localhost` | Used by Caddy for cert + SAN; self-signed in dev |
 | `TLS` | `internal` | `email@example.org` for Let's Encrypt; `path.crt path.key` for custom |
 | `WALDUR_HTTP_PORT` / `WALDUR_HTTPS_PORT` | `80` / `443` | Change to avoid host port clashes |
-| `CONFIG_FOLDER` / `LOG_FOLDER` | `./config/` / `./waldur_logs` | Bind mount sources |
+| `CONFIG_FOLDER` | `./config/` | Bind mount source for service config |
+| `DOCKER_LOG_MAX_SIZE` / `DOCKER_LOG_MAX_FILE` | `50m` / `5` | Rotation of each container's json-file log, the only copy of the logs |
 | `GLOBAL_SECRET_KEY` | `changeme` | Django SECRET_KEY — **always override in production** |
 | `POSTGRESQL_PASSWORD` / `KEYCLOAK_POSTGRESQL_PASSWORD` / `KEYCLOAK_ADMIN_PASSWORD` | `default` / `changeme` / `changeme` | **Always override in production** |
 | `WALDUR_POSTGRES_IMAGE_TAG` / `KEYCLOAK_POSTGRES_IMAGE_TAG` | `16` | Major version pins — coordinate upgrades with `db-upgrade-script.sh` |
@@ -117,7 +117,7 @@ The bundled `db-upgrade-script.sh` automates `pg_dumpall` + bind-mount swap. See
 
 1. Run while the stack is **on the old major version**.
 2. Update `WALDUR_POSTGRES_IMAGE_TAG` (and/or `KEYCLOAK_POSTGRES_IMAGE_TAG`) **after** the script reports success.
-3. Take a backup of `${LOG_FOLDER}/../db-data` (or wherever the postgres volume lives) before starting.
+3. Take a backup of `./pgsql` (the postgres bind mount of `waldur-db`) and, with the `keycloak` profile, of the `keycloak_db` volume, which the script removes, before starting.
 
 ## Test stack as a debugging tool for upstream MRs
 
@@ -169,7 +169,7 @@ For MR pipelines (no trigger), both image tags get rewritten to `latest` in `.en
 - **`*default-mastermind-env` anchor**: changes to mastermind env vars only need to be made once; the YAML anchor is shared across `worker`, `beat`, `api`, `whitelabeling-init`, `db-migration`, `launchzone-init-volume`.
 - **First-launch HTTP 500**: migrations take a few minutes on the very first `up`. README documents this; for CI we explicitly run `waldur-mastermind-db-migration` standalone first.
 - **Script offering type permission**: containers need access to `/var/run/docker.sock`. Set `DOCKER_GROUP_ID=$(getent group docker | cut -d: -f3)` on Linux. On macOS Docker Desktop, use `0`.
-- **`logger` collects by container name**: `umputun/docker-logger` only follows the containers listed in its `INCLUDE` variable, matched against `container_name`. A new service needs its `container_name` appended there, or its output never reaches `${LOG_FOLDER}`. This applies to one-shot init jobs too; only the `*-init-volume` chown helpers are left out. Listing a container whose profile is off does no harm. `INCLUDE` and `INCLUDE_PATTERN` are mutually exclusive — the logger refuses to start with both. Keep the image at `v1.4.1` or later: `v1.4.0` runs as UID 1001 and cannot read the docker socket on most hosts. `TIME_ZONE=UTC` is not redundant: the image's base defaults to `America/Chicago` when it is unset.
+- **Every service logs through `*default-logging`**: Docker's rotated json-file log is the only copy of container output. A new service, one-shot init jobs included, needs `logging: *default-logging`, or its log grows without bound.
 - **Caddy `tls internal`**: default self-signed cert won't be trusted by curl/browsers without `-k` / "Accept Risk". Use a real email or custom cert for any externally reachable deployment.
 - **Custom keycloak mapper**: when upgrading Keycloak major versions, verify `libraries/waldur-keycloak-mapper-*.jar` is still SPI-compatible.
 - **DB cache survives container restart**: mastermind uses `django.core.cache.backends.db.DatabaseCache`. After upgrading a backing service that changes the keystone catalog (etc.), clear the cache from inside the worker container:
