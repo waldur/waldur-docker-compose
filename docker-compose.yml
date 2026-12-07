@@ -776,6 +776,60 @@ services:
           domain: ${WALDUR_DOMAIN:-localhost}
           udp_port: 443
 
+  # Waldur Site Agent (`site-agent` profile): connects an offering of this
+  # Waldur to a backend such as a SLURM cluster. The usual case is an agent next
+  # to the backend, on another host, talking to this Waldur over its public URL;
+  # running it here suits a single-host demo, or a backend this host can reach
+  # (slurmrestd, a cloud API). Event mode: one container takes orders and
+  # membership changes over STOMP, the other reports usage. Both read
+  # config/waldur-site-agent/config.yaml; see "Waldur Site Agent" in README.md.
+  waldur-site-agent-event-process: &site-agent
+    container_name: waldur-site-agent-event-process
+    image: '${DOCKER_REGISTRY_PREFIX}opennode/waldur-site-agent:${WALDUR_SITE_AGENT_IMAGE_TAG:-1.0.8-rc.19}'
+    logging: *default-logging
+    profiles: [site-agent]
+    command: ["--mode", "event_process", "--config-file", "/etc/waldur-site-agent/config.yaml"]
+    environment:
+      - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT}
+    # The whole folder, so a backend token_file or a CA bundle the config names
+    # can sit beside config.yaml. Variables for the agent (https_proxy,
+    # SSL_CERT_FILE, the WALDUR_SITE_AGENT_* periods) go in
+    # docker-compose.override.yml; see the README.
+    volumes:
+      - ${CONFIG_FOLDER}/waldur-site-agent:/etc/waldur-site-agent:ro
+    # As on the Helm chart's pods: nothing writable but /tmp (the liveness
+    # heartbeat lives there), no capabilities.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      waldur-mastermind-api:
+        condition: service_started
+      waldur-queue:
+        condition: service_started
+    # Healthy while the agent's main loop keeps touching its heartbeat file.
+    # Set here rather than taken from the image: images up to 1.0.7 check with
+    # waldur_site_diagnostics, which reads the default config path and makes
+    # API calls, so it fails against this config path and its 3s timeout.
+    healthcheck:
+      test: ["CMD", "waldur_site_healthz", "--liveness-only"]
+      interval: 60s
+      timeout: 30s
+      start_period: 60s
+      retries: 3
+    restart: always
+
+  # Only one event-process container may run per configuration: two would
+  # consume the same queue. Usage reporting may run beside it.
+  waldur-site-agent-report:
+    <<: *site-agent
+    container_name: waldur-site-agent-report
+    command: ["--mode", "report", "--config-file", "/etc/waldur-site-agent/config.yaml"]
+
 volumes:
   caddy_data:
   caddy_config:

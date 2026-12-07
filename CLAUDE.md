@@ -81,6 +81,7 @@ docker compose down -v
 
 - **Default** (no `--profile`): runs the core 10 services.
 - **`--profile keycloak`**: also starts `keycloak` and `keycloak-db` with the realm in `config/keycloak/realm.json` and the custom mapper jar from `libraries/`.
+- **`--profile site-agent`**: also starts `waldur-site-agent-event-process` and `waldur-site-agent-report` (`opennode/waldur-site-agent:${WALDUR_SITE_AGENT_IMAGE_TAG}`, its own 1.0.x versioning), reading the git-ignored `config/waldur-site-agent/config.yaml` (from `config.yaml.example`) and any `*.token` beside it. They reach the API and `waldur-queue:15674` on the Compose network, not through Caddy.
 
 ## `.env` knobs that matter
 
