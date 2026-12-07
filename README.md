@@ -876,9 +876,100 @@ Behind a load balancer, the server takes the client address from
 `TRUSTED_PROXY_COUNT`, as described in
 [Behind a load balancer](#behind-a-load-balancer).
 
-## Integration with SLURM
+## Waldur Site Agent
 
-The integration is described [here](https://docs.waldur.com/latest/admin-guide/providers/site-agent/).
+The [Waldur Site Agent](https://docs.waldur.com/latest/admin-guide/providers/site-agent/)
+connects an offering to a backend: it creates SLURM accounts for orders, syncs
+team members and reports usage. It usually runs next to the backend, on another
+host, and reaches this Waldur at `https://${WALDUR_DOMAIN}/`; running it as a
+container there is described in the site agent's
+[Docker guide](https://docs.waldur.com/latest/admin-guide/providers/site-agent/docs/docker/).
+
+The optional `site-agent` profile runs it in this stack instead, which suits a
+single-host deployment or a demo whose backend this host can reach, such as a
+cluster's `slurmrestd`. It starts two containers, the event-mode pair:
+
+- `waldur-site-agent-event-process` takes orders and membership changes as they
+  happen, over STOMP. Run only one per configuration.
+- `waldur-site-agent-report` reports usage, every 30 minutes by default.
+
+The image has every backend plugin but no SLURM command-line tools, so a SLURM
+offering uses the plugin's REST mode against `slurmrestd`. Ceph object storage
+needs only the gateway's address; the site agent's
+[Ceph S3 guide](https://docs.waldur.com/latest/admin-guide/providers/site-agent/docs/ceph-s3-guide/)
+walks through it.
+
+1. In Waldur, create the offering with the `Waldur site agent` type, and a
+   dedicated user with the `OFFERING.MANAGER` role on it and an API token whose
+   lifetime is indefinite. The site agent's
+   [quickstart](https://docs.waldur.com/latest/admin-guide/providers/site-agent/docs/quickstart/)
+   walks through it.
+
+2. Write the configuration from the example and fill in the token, the offering
+   UUID and the backend settings:
+
+   ```bash
+   cp config/waldur-site-agent/config.yaml.example config/waldur-site-agent/config.yaml
+   ```
+
+   The example reaches the API at `http://waldur-mastermind-api:8080/api/` and
+   the broker at `waldur-queue:15674`, on the Compose network, so nothing goes
+   through Caddy or depends on its certificate.
+
+3. Put the `slurmrestd` token next to it. The agent re-reads the file when
+   `slurmrestd` answers 401, so rewriting it rotates the token without a
+   restart:
+
+   ```bash
+   # on the cluster
+   scontrol token username=waldur-agent lifespan=<seconds>
+   # here, the part after SLURM_JWT=
+   echo '<token>' > config/waldur-site-agent/slurmrestd.token
+   ```
+
+   The whole `config/waldur-site-agent/` folder is mounted read-only at
+   `/etc/waldur-site-agent/`, so a CA bundle the agent should trust can live
+   there too. `config.yaml` and `*.token` there are git-ignored. The agent runs
+   as UID 1000: on Linux, the files must be readable by it (for example
+   `chown 1000 config/waldur-site-agent/*`, mode `0600`).
+
+   Variables for the agent, such as `https_proxy` or `SSL_CERT_FILE`, go in
+   `docker-compose.override.yml`:
+
+   ```yaml
+   services:
+     waldur-site-agent-event-process:
+       environment:
+         - https_proxy=http://proxy.example.com:3128
+     waldur-site-agent-report:
+       environment:
+         - https_proxy=http://proxy.example.com:3128
+   ```
+
+4. Check the configuration, then start the agent:
+
+   ```bash
+   docker compose --profile site-agent run --rm --entrypoint waldur_site_diagnostics \
+     waldur-site-agent-event-process -c /etc/waldur-site-agent/config.yaml
+   docker compose --profile site-agent up -d
+   ```
+
+   Add `site-agent` to `COMPOSE_PROFILES` in `.env` so that upgrades also
+   update it (see [Upgrading Waldur](#upgrading-waldur)).
+
+5. Watch it connect and handle the first order:
+
+   ```bash
+   docker compose logs -f waldur-site-agent-event-process
+   ```
+
+   It logs `Started unified STOMP connection` once it listens for events. Both
+   containers report `healthy` while their main loops run.
+
+`WALDUR_SITE_AGENT_IMAGE_TAG` in `.env` pins the agent's image. Its versions are
+its own (1.0.x), not Waldur's.
+
+## Whitelabeling
 
 ### Whitelabeling settings
 

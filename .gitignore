@@ -7,3 +7,8 @@ waldur_libs
 waldur_logs
 .env
 .matrix-screenshots/
+
+# Site agent configuration and backend tokens: they hold the agent's API token and
+# backend credentials. See "Waldur Site Agent" in README.md.
+config/waldur-site-agent/config.yaml
+config/waldur-site-agent/*.token

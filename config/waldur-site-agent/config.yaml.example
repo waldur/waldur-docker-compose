@@ -1,0 +1,65 @@
+# Waldur Site Agent configuration for the `site-agent` Compose profile.
+#
+#   cp config/waldur-site-agent/config.yaml.example config/waldur-site-agent/config.yaml
+#
+# config.yaml holds the agent's API token and is git-ignored. The full reference
+# is the site agent's docs/configuration.md; docs/docker.md covers containers.
+#
+# This example is an event-mode SLURM offering whose cluster runs slurmrestd:
+# the image has no SLURM command-line tools, so a containerised agent talks to
+# SLURM over REST. Other backends take their own backend_type and
+# backend_settings; see the plugin READMEs.
+timezone: "UTC"
+offerings:
+  - name: "My SLURM cluster"
+    # The agent runs on the Compose network, so it reaches the API and the
+    # broker directly rather than through Caddy. An agent on another host uses
+    # https://<WALDUR_DOMAIN>/api/ and drops the stomp_ws_* lines and
+    # websocket_use_tls (STOMP then goes through Caddy's /rmqws-stomp on 443).
+    waldur_api_url: "http://waldur-mastermind-api:8080/api/"
+    # Token of a dedicated account holding OFFERING.MANAGER on this offering,
+    # with an indefinite token lifetime (Profile -> API token).
+    waldur_api_token: "<agent API token>"
+    waldur_offering_uuid: "<offering UUID>"
+
+    stomp_enabled: true
+    websocket_use_tls: false
+    stomp_ws_host: "waldur-queue"
+    stomp_ws_port: 15674
+    stomp_ws_path: "/ws"
+
+    backend_type: "slurm"
+    order_processing_backend: "slurm"
+    membership_sync_backend: "slurm"
+    reporting_backend: "slurm"
+    backend_settings:
+      default_account: "root"
+      customer_prefix: "hpc_"
+      project_prefix: "hpc_"
+      allocation_prefix: "hpc_"
+      # Home directories belong on the cluster; the image cannot create them.
+      enable_user_homedir_account_creation: false
+      execution_mode: "rest"
+      cluster_name: "<ClusterName from slurm.conf>"
+      rest_api:
+        url: "http://slurmrestd.example.com:6820"
+        api_version: "v0.0.43"
+        username: "waldur-agent"
+        # A JWT for that user (`scontrol token username=waldur-agent`) in
+        # config/waldur-site-agent/slurmrestd.token, mounted here. The agent
+        # re-reads it on HTTP 401, so rewriting the file rotates the token
+        # without a restart.
+        token_file: "/etc/waldur-site-agent/slurmrestd.token"
+    backend_components:
+      cpu:
+        limit: 10
+        measured_unit: "k-Hours"
+        unit_factor: 60000
+        accounting_type: "usage"
+        label: "CPU"
+      mem:
+        limit: 10
+        measured_unit: "gb-Hours"
+        unit_factor: 61440
+        accounting_type: "usage"
+        label: "RAM"
