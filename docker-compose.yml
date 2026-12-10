@@ -730,7 +730,7 @@ services:
   livekit:
     container_name: livekit
     profiles: [matrix-rtc]
-    image: 'livekit/livekit-server:${WALDUR_LIVEKIT_IMAGE_TAG:-v1.13.11}'
+    image: 'livekit/livekit-server:${WALDUR_LIVEKIT_IMAGE_TAG:-v1.14.0}'
     logging: *default-logging
     restart: always
     depends_on:
