@@ -571,6 +571,29 @@ so after one visit over a trusted certificate, browsers refuse plain HTTP to
 `WALDUR_DOMAIN` for a year. They ignore the header when the certificate is not
 trusted, as with `TLS=internal` without its CA installed.
 
+### Post-quantum key exchange
+
+Caddy 2.10 and later offer the hybrid post-quantum key exchange
+`X25519MLKEM768` on the public HTTPS endpoint. Clients that support it (current
+Chrome, Firefox, Safari, OpenSSL 3.5+) use it automatically; older clients fall
+back to classical ECDHE, such as `X25519`.
+
+`docker-compose.yml` uses the moving `caddy:2` tag, and `docker compose up` does
+not re-pull an image that is already present. A host that pulled Caddy before
+2.10 keeps the older version until you run `docker compose pull`.
+
+To check it, use OpenSSL 3.5 or newer. Connect to the HTTPS port and pass
+`WALDUR_DOMAIN` as the server name: Caddy rejects the handshake for any other
+name.
+
+```bash
+docker compose exec caddy-router caddy version
+openssl s_client -connect <host>:<WALDUR_HTTPS_PORT> \
+  -servername <WALDUR_DOMAIN> -groups X25519MLKEM768 </dev/null 2>&1 | grep "Negotiated"
+```
+
+The second command should print `Negotiated TLS1.3 group: X25519MLKEM768`.
+
 ## Behind a load balancer
 
 Caddy normally replaces `X-Forwarded-For` with the address that connected to

@@ -151,7 +151,7 @@ CI pulls templates from `waldur/waldur-pipelines`. Jobs:
 
 | Job | When | What |
 |---|---|---|
-| `Test compose configuration` | MRs / develop / master / scheduled / pipeline-triggered | Brings the full stack up using the HPC mirror registry, runs migrations, creates a staff user, smoke-tests `/api/` (expects 401), `/` (expects 200), `/api-auth/password/` (POSTs admin creds, expects 200) |
+| `Test compose configuration` | MRs / develop / master / scheduled / pipeline-triggered | Brings the full stack up using the HPC mirror registry, runs migrations, creates a staff user, smoke-tests `/api/` (expects 401), `/` (expects 200), `/api-auth/password/` (POSTs admin creds, expects 200); with OpenSSL 3.5 checks that Caddy negotiates `X25519MLKEM768` and still accepts an X25519-only client |
 | `Trigger dev env update` | tag / default branch | Deploys to the dev environment via `dev-env-update.yml` from waldur-pipelines |
 | `check-merge-compatibility` | MRs | Validates the MR can fast-merge into target |
 | `lint-md-files` | MRs | Markdown lint via shared template |

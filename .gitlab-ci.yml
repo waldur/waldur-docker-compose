@@ -85,6 +85,19 @@ Test compose configuration:
     - curl -k -i https://docker | grep 200
     - 'curl -k -i https://docker | grep -i "strict-transport-security: max-age=31536000"'
     - curl -k -i https://docker/api/ | grep 401
+    # Caddy offers the hybrid post-quantum key exchange and still serves
+    # clients that only know X25519. OpenSSL reports a KEM group as
+    # "Negotiated TLS1.3 group" and an ECDHE one as "Peer Temp Key" (older
+    # releases: "Server Temp Key"). Offering ML-KEM needs OpenSSL 3.5+, which
+    # the job image's Alpine ships.
+    - docker compose exec caddy-router caddy version
+    - openssl version
+    - >-
+      openssl s_client -connect docker:443 -servername docker -groups X25519MLKEM768 </dev/null 2>&1
+      | grep -x "Negotiated TLS1.3 group: X25519MLKEM768"
+    - >-
+      openssl s_client -connect docker:443 -servername docker -groups X25519 </dev/null 2>&1
+      | grep -E "^(Peer|Server) Temp Key: X25519,"
     - curl -X POST -d '{"username":"admin","password":"password" }' -H "Content-type:application/json" -k -i https://docker/api-auth/password/ | grep 200
     # /scim/ must reach mastermind (SCIM JSON), not fall through to homeport (HTML)
     - 'curl -k -i https://docker/scim/v2/ServiceProviderConfig | grep -i "content-type: application/scim+json"'
@@ -113,7 +126,7 @@ Test compose configuration:
     # A Host Caddy does not serve gets its connection closed, not an empty 200
     - 'if curl -k -s -o /dev/null -H "Host: unknown.example" https://docker/; then echo "an unknown Host was answered"; exit 1; fi'
   before_script:
-    - apk add curl jq
+    - apk add curl jq openssl
     - |
       if [ "$TRIGGER_PROJECT_NAME" == "waldur-mastermind" ]; then
         export WALDUR_MASTERMIND_IMAGE_TAG=${TRIGGER_IMAGE_TAG}
