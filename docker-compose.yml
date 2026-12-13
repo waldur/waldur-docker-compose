@@ -58,6 +58,10 @@ x-mastermind-environment:
   # Days of events (the audit trail) to keep; the worker deletes older ones
   # daily. Empty or 0 keeps events forever. See .env.example.
   - WALDUR_EVENT_RETENTION_DAYS=${WALDUR_EVENT_RETENTION_DAYS:-}
+  # Days of per-recipient notification records to keep; the worker deletes
+  # older ones daily. Empty keeps the image default (365); 0 keeps them
+  # forever. See .env.example.
+  - WALDUR_NOTIFICATION_DELIVERY_RETENTION_DAYS=${WALDUR_NOTIFICATION_DELIVERY_RETENTION_DAYS:-}
   # Native passkeys (FIDO2/WebAuthn), read by override.conf.py. Off until
   # WALDUR_PASSKEY_METHODS names a flow; the relying party ID and origin
   # default to WALDUR_DOMAIN. See .env.example.
