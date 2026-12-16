@@ -43,6 +43,10 @@ x-mastermind-environment:
   - WALDUR_DEMO_PRESETS_OVERLAY=${WALDUR_DEMO_PRESETS_OVERLAY:-}
   - WALDUR_DEMO_PRESETS_STAFF_PASSWORD=${WALDUR_DEMO_PRESETS_STAFF_PASSWORD:-}
   - WALDUR_DEMO_PRESETS_OPENSTACK_EMULATORS=${WALDUR_DEMO_PRESETS_OPENSTACK_EMULATORS:-}
+  # Offerings initdb loads on each start, when the file exists:
+  # config/waldur-mastermind/catalog/ is mounted at /etc/waldur/catalog.
+  - WALDUR_OFFERINGS_FILE=${WALDUR_OFFERINGS_FILE:-/etc/waldur/catalog/offerings.yaml}
+  - WALDUR_OFFERINGS_PRUNE=${WALDUR_OFFERINGS_PRUNE:-none}
   - KEYCLOAK_SECRET=${KEYCLOAK_SECRET}
   - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT}
   # Memory tuning. Defaults match the image; override in .env to retune.
@@ -87,6 +91,7 @@ x-mastermind-volumes:
   - ${CONFIG_FOLDER}/waldur-mastermind/whitelabeling.yaml:/etc/waldur/whitelabeling.yaml
   - ${CONFIG_FOLDER}/waldur-mastermind/languages.yaml:/etc/waldur/languages.yaml
   - ${CONFIG_FOLDER}/waldur-mastermind/presets:/etc/waldur/presets
+  - ${CONFIG_FOLDER}/waldur-mastermind/catalog:/etc/waldur/catalog
   - ${CONFIG_FOLDER}/waldur-mastermind/marketplace.yaml:/etc/waldur/marketplace.yaml
   - ${CONFIG_FOLDER}/waldur-mastermind/marketplace-script.yaml:/etc/waldur/marketplace-script.yaml
   - ${CONFIG_FOLDER}/whitelabeling:/etc/waldur/icons
