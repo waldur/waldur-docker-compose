@@ -91,7 +91,7 @@ x-mastermind-volumes:
   - ${CONFIG_FOLDER}/waldur-mastermind/whitelabeling.yaml:/etc/waldur/whitelabeling.yaml
   - ${CONFIG_FOLDER}/waldur-mastermind/languages.yaml:/etc/waldur/languages.yaml
   - ${CONFIG_FOLDER}/waldur-mastermind/presets:/etc/waldur/presets
-  - ${CONFIG_FOLDER}/waldur-mastermind/catalog:/etc/waldur/catalog
+  - ${CONFIG_FOLDER}/waldur-mastermind/catalog:/etc/waldur/catalog:ro
   - ${CONFIG_FOLDER}/waldur-mastermind/marketplace.yaml:/etc/waldur/marketplace.yaml
   - ${CONFIG_FOLDER}/waldur-mastermind/marketplace-script.yaml:/etc/waldur/marketplace-script.yaml
   - ${CONFIG_FOLDER}/whitelabeling:/etc/waldur/icons
