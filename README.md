@@ -244,6 +244,8 @@ Recently added or renamed:
 - `languages.yaml` — added. Must exist; ships fully commented out, which is a
   valid empty file. It seeds the language list on first start only, so language
   toggles changed in the UI are no longer reverted on restart.
+- `catalog/` — added. Optional, and a directory: when it is missing Docker
+  creates it empty, and no offerings are loaded.
 
 ### Logger service removed
 
@@ -537,6 +539,58 @@ docker compose run --rm --no-deps waldur-mastermind-db-migration \
   --pp /etc/waldur/privacy-policy.html \
   --force
 ```
+
+## Offering catalog
+
+A deployment can declare its marketplace offerings in a file. Put them in
+`config/waldur-mastermind/catalog/offerings.yaml`, a list with one entry per
+offering:
+
+```yaml
+- uuid: "f3000000000000000000000000000001"
+  provider:
+    slug: hpc-centre
+    name: HPC Centre
+  category: HPC
+  state: active
+  document:
+    offering:
+      name: Batch compute
+      type: Marketplace.Basic
+    components:
+      - type: cpu
+        name: CPU
+        billing_type: usage
+        measured_unit: hours
+    plans:
+      - name: Default
+        unit: month
+        components:
+          - component_type: cpu
+            price: 0.5
+```
+
+The category has to exist. On each start, `waldur-mastermind-db-migration` runs
+`initdb`, which loads the file: an offering is created when an entry is added
+and updated when its entry changes. `WALDUR_OFFERINGS_PRUNE` in `.env` says what
+happens to an offering once its entry is removed: `none` (the default) only
+reports it, `archive` archives it, and `delete` deletes it when no resource ever
+used it and archives it otherwise.
+
+To load a change without restarting the stack, or to see first what it would do
+(`--dry-run`):
+
+```bash
+docker compose run --rm --no-deps waldur-mastermind-db-migration \
+  waldur load_offerings /etc/waldur/catalog/offerings.yaml --dry-run
+```
+
+To start from offerings that exist, write them with `waldur export_offerings`.
+The file is described in full in the [offering catalog docs][catalog-docs]. It
+needs a Waldur image that reads `WALDUR_OFFERINGS_FILE`, newer than
+`8.1.5-rc.13`; an earlier one loads nothing.
+
+[catalog-docs]: https://docs.waldur.com/latest/admin-guide/mastermind-configuration/offering-catalog/
 
 ## Using TLS
 
