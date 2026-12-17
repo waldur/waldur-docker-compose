@@ -438,7 +438,7 @@ services:
 
   keycloak:
     container_name: keycloak
-    image: '${DOCKER_REGISTRY_PREFIX}keycloak/keycloak:26.8.2'
+    image: '${DOCKER_REGISTRY_PREFIX}keycloak/keycloak:26.8.3'
     logging: *default-logging
     profiles: [keycloak]
     restart: always
