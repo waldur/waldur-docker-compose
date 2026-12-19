@@ -107,7 +107,7 @@ manual. `waldur-matrix-init` still renders the descriptor into the
 `generate_appservice_registration`, so it claims the same user and room-alias
 namespaces the register container would.
 
-The default config has `WALDUR_MATRIX_OPEN_REGISTRATION=false`, so signing up from a client, such as Element Web's sign-up form, needs the registration token: no client can sign up without it. The appservice token can still register accounts, as Tuwunel exempts appservice requests from the token check. Use Tuwunel's Synapse-compatible admin endpoint (HMAC-keyed by the registration secret) to provision the admin user. That endpoint is not served through Caddy, so the snippet below runs inside the Compose network, in a throwaway `waldur-matrix-init` container that has the secrets volume mounted. It does the whole thing — create the admin, find the admin room, post the `!admin appservices register` message with the descriptor and then `!admin users make-user-admin` for the bot, print Tuwunel's replies. Choose the admin's username, and type its password at the prompt, so it lands neither in shell history nor on a command line:
+The default config has `WALDUR_MATRIX_OPEN_REGISTRATION=false`, so signing up from a client, such as Element Web's sign-up form, needs the registration token: no client can sign up without it. With [single sign-on](#single-sign-on-for-matrix-clients) on, the token does not work either. The appservice token can still register accounts, as Tuwunel exempts appservice requests from both checks. Use Tuwunel's Synapse-compatible admin endpoint (HMAC-keyed by the registration secret) to provision the admin user. That endpoint is not served through Caddy, so the snippet below runs inside the Compose network, in a throwaway `waldur-matrix-init` container that has the secrets volume mounted. It does the whole thing — create the admin, find the admin room, post the `!admin appservices register` message with the descriptor and then `!admin users make-user-admin` for the bot, print Tuwunel's replies. Choose the admin's username, and type its password at the prompt, so it lands neither in shell history nor on a command line:
 
 ```bash
 read -rs -p 'Matrix admin password: ' ADMIN_PASSWORD && echo && export ADMIN_PASSWORD
@@ -354,8 +354,9 @@ docker compose restart tuwunel
 
 `up` seeds the new token into Constance and renders it into `tuwunel.toml`,
 but leaves Tuwunel running with the old one, since it reads its configuration
-only at start; the restart applies it. Until then Waldur provisions new users
-through its appservice instead of with the token. The register container
+only at start; the restart applies it. Until then, and always with single
+sign-on, Waldur provisions new users through its appservice instead of with the
+token. The register container
 signs in with `BOOTSTRAP_PASSWORD` and does not use the token on a homeserver
 that is already set up, so it is not affected.
 
@@ -553,14 +554,14 @@ characters, a client ID or brand with anything but letters, digits, `.`, `_`
 and `-`, an issuer that is not an `https://` URL, and an unrecognised claim.
 It also refuses single sign-on together with
 `WALDUR_MATRIX_OPEN_REGISTRATION=true`: with `trusted`, anyone could register
-`@bob` first and receive bob's SSO login. Registration with the token stays
-open, though: `tuwunel.toml` keeps `allow_registration = true` with the
-registration token from `secrets.env`, which Waldur also holds in its settings,
-where staff can read it. Whoever holds the token can register `@bob` before
-Waldur provisions bob, and then receives bob's SSO login too. The Helm chart
-refuses single sign-on with any registration open; Waldur provisions users
-through its appservice when registration is closed. The homeserver is
-configured so SSO lands in Waldur's account:
+`@bob` first and receive bob's SSO login. For the same reason single sign-on
+closes registration with the token: `tuwunel.toml` gets
+`allow_registration = false`, and Waldur provisions users through its
+appservice. Accounts registered before that stay, and single sign-on signs in
+to them too, so before turning it on, check the homeserver for accounts Waldur
+did not create.
+
+The homeserver is configured so SSO lands in Waldur's account:
 
 - `name` is `WALDUR_MATRIX_SSO_NAME`, the label of the login button.
   `brand` is `WALDUR_MATRIX_SSO_BRAND`, the kind of IdP (`keycloak`, `github`,
