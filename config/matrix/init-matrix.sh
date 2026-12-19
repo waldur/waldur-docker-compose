@@ -82,6 +82,7 @@ fi
 # values are written into tuwunel.toml as they are, so anything that could
 # end a TOML string is refused rather than escaped.
 FORBIDDEN_USERNAMES=""
+ALLOW_REGISTRATION=true
 if [[ "${SSO_ENABLED}" == "true" ]]; then
 	: "${WALDUR_MATRIX_SSO_ISSUER_URL:?matrix-init: set WALDUR_MATRIX_SSO_ISSUER_URL for single sign-on}"
 	: "${WALDUR_MATRIX_SSO_CLIENT_ID:?matrix-init: set WALDUR_MATRIX_SSO_CLIENT_ID for single sign-on}"
@@ -129,8 +130,10 @@ if [[ "${SSO_ENABLED}" == "true" ]]; then
 		exit 1
 	fi
 	# A trusted provider signs in to any existing account named like the claim,
-	# so with open registration anyone could register @bob first and receive
-	# bob's single sign-on.
+	# so whoever can register @bob first receives bob's single sign-on. That
+	# includes holders of the registration token, so registration is closed
+	# altogether.
+	ALLOW_REGISTRATION=false
 	if [[ "${OPEN_REG}" != "false" ]]; then
 		echo "matrix-init: WALDUR_MATRIX_SSO_ENABLED=true cannot be combined with WALDUR_MATRIX_OPEN_REGISTRATION=${OPEN_REG}: anyone could register an account named like another user's claim and receive that user's single sign-on. Set WALDUR_MATRIX_OPEN_REGISTRATION=false." >&2
 		exit 1
@@ -171,6 +174,7 @@ fi
 sed \
 	-e "s|@@SERVER_NAME@@|${SERVER_NAME}|g" \
 	-e "s|@@REG_TOKEN@@|${REG_TOKEN}|g" \
+	-e "s|@@ALLOW_REGISTRATION@@|${ALLOW_REGISTRATION}|g" \
 	-e "s|@@OPEN_REGISTRATION@@|${OPEN_REG}|g" \
 	-e "s|@@LOGIN_WITH_PASSWORD@@|${LOGIN_WITH_PASSWORD}|g" \
 	-e "s|@@FORBIDDEN_USERNAMES@@|${FORBIDDEN_USERNAMES}|g" \
