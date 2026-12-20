@@ -223,6 +223,12 @@ With an optional profile on, such as the Matrix chat add-on (see
 these commands. Without the profiles, `pull` and `up -d` neither update nor
 restart those services.
 
+With the Matrix chat add-on, also set `WALDUR_TUWUNEL_IMAGE_TAG` and
+`WALDUR_LIVEKIT_IMAGE_TAG` to the versions `.env.example` pins. A new Tuwunel
+changes its database on the first start and cannot go back, so stop the stack
+and back up the `tuwunel_data` volume before `up -d` ("Backup and restore" in
+`docs/matrix-chat-add-on.md`).
+
 ### Config folder changes
 
 Every file under `${CONFIG_FOLDER}/waldur-mastermind` listed in
