@@ -79,6 +79,18 @@ login_with_password = @@LOGIN_WITH_PASSWORD@@
 # sign in to or register. Empty without single sign-on.
 @@FORBIDDEN_USERNAMES@@
 
+# Tuwunel limits password logins per client address, and behind the proxy
+# every client has the same one. The default of 20 at once, then one a second,
+# refuses people who sign in at the same time.
+[global.rate_limiting.login.address]
+burst_count = 200
+per_second = 10
+
+# No scheduled events: with them, a client in a call has to reach the
+# homeserver every few seconds, and a homeserver restart ends every call.
+[global.rooms.delayed_events]
+max_scheduled = 0
+
 [global.well_known]
 client = "https://@@SERVER_NAME@@"
 server = "@@SERVER_NAME@@:443"
