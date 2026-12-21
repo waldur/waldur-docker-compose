@@ -140,7 +140,7 @@ services:
   # RabbitMQ
   waldur-queue:
     container_name: waldur-queue
-    image: '${DOCKER_REGISTRY_PREFIX}library/rabbitmq:4.4.1'
+    image: '${DOCKER_REGISTRY_PREFIX}library/rabbitmq:4.4.2'
     logging: *default-logging
     environment:
       - RABBITMQ_DEFAULT_USER=${RABBITMQ_USERNAME}
