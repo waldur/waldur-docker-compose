@@ -70,6 +70,12 @@ Test compose configuration:
     - docker compose --profile mcp up -d
     - docker compose ps
     - docker compose exec waldur-mastermind-worker status
+    # The broker keeps management statistics: mastermind reads queue consumers
+    # and connections from them (the image ships them switched off).
+    - >-
+      docker compose exec waldur-queue rabbitmqctl -q eval
+      'application:get_env(rabbitmq_management_agent, disable_metrics_collector).'
+      | grep -Fx '{ok,false}'
     - docker compose exec waldur-mastermind-worker waldur createstaffuser -u admin -p password -e admin@example.com
     # Docker's rotated json-file log is the only copy of container output, so
     # every service, in every profile, must use it with a size limit.

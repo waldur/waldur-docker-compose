@@ -148,6 +148,7 @@ services:
     volumes:
       - ${CONFIG_FOLDER}/rabbitmq-enabled-plugins:/etc/rabbitmq/enabled_plugins
       - ${CONFIG_FOLDER}/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+      - ${CONFIG_FOLDER}/rabbitmq-management-stats.conf:/etc/rabbitmq/conf.d/30-waldur-management-stats.conf
     restart: always
 
   # Fixing permissions of mounted script launchzone

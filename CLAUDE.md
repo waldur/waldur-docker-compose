@@ -14,6 +14,7 @@ waldur-docker-compose/
 │   ├── waldur-homeport/           # homeport opt/ runtime tree
 │   ├── keycloak/realm.json        # Keycloak realm import (when keycloak profile is used)
 │   ├── rabbitmq.conf              # RabbitMQ config
+│   ├── rabbitmq-management-stats.conf # conf.d override: keeps management statistics on
 │   ├── rabbitmq-enabled-plugins
 │   ├── createdb-celery_results.sql# Bootstraps the celery results DB
 │   └── whitelabeling/             # Branding overrides
