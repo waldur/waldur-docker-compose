@@ -114,3 +114,23 @@ if passkey_methods:
         os.environ.get('WALDUR_PASSKEY_ENFORCED_FOR_STAFF', 'false').lower()
         == 'true'
     )
+
+
+# Whether staff who sign in only through an identity provider must confirm
+# their identity again before sensitive changes. Unset keeps mastermind's
+# default. Anything but true or false stops startup, so that a typo does not
+# leave the check off unnoticed.
+enforced_for_idp_staff = (
+    os.environ.get('WALDUR_REAUTHENTICATION_ENFORCED_FOR_IDP_STAFF', '')
+    .strip()
+    .lower()
+)
+if enforced_for_idp_staff:
+    if enforced_for_idp_staff not in ('true', 'false'):
+        raise ValueError(
+            'WALDUR_REAUTHENTICATION_ENFORCED_FOR_IDP_STAFF must be true or '
+            f'false, got {enforced_for_idp_staff!r}'
+        )
+    WALDUR_CORE['REAUTHENTICATION_ENFORCED_FOR_IDP_STAFF'] = (
+        enforced_for_idp_staff == 'true'
+    )

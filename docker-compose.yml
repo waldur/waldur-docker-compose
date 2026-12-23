@@ -75,6 +75,10 @@ x-mastermind-environment:
   - WALDUR_PASSKEY_ALLOWED_ORIGINS=${WALDUR_PASSKEY_ALLOWED_ORIGINS:-}
   - WALDUR_PASSKEY_RP_NAME=${WALDUR_PASSKEY_RP_NAME:-}
   - WALDUR_PASSKEY_ENFORCED_FOR_STAFF=${WALDUR_PASSKEY_ENFORCED_FOR_STAFF:-false}
+  # Whether staff who sign in only through an identity provider must confirm
+  # their identity before sensitive changes, read by override.conf.py. Empty
+  # keeps the image default. See .env.example.
+  - WALDUR_REAUTHENTICATION_ENFORCED_FOR_IDP_STAFF=${WALDUR_REAUTHENTICATION_ENFORCED_FOR_IDP_STAFF:-}
 
 x-mastermind-volumes:
   &default-mastermind-volumes
