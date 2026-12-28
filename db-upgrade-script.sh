@@ -25,6 +25,10 @@ sleep 4
 cat waldur_upgrade_backup.sql | docker exec -i waldur-db psql -U waldur
 cat keycloak_upgrade_backup.sql | docker exec -i keycloak-db psql -U keycloak
 
+# A restore brings no table statistics back, and large queries are slow without them
+docker exec -i waldur-db psql -U waldur -c 'ANALYZE;'
+docker exec -i keycloak-db psql -U keycloak -c 'ANALYZE;'
+
 # Create SCRAM tokens for existing users. This is needed if upgrading from older postgres versions.
 export $(cat .env | grep "^POSTGRESQL_PASSWORD=" | xargs)
 docker exec -it waldur-db psql -U waldur -c "ALTER USER waldur WITH PASSWORD '${POSTGRESQL_PASSWORD}';"

@@ -321,6 +321,7 @@ The script will automatically:
 - Pull new PostgreSQL images
 - Start containers with new PostgreSQL versions
 - Restore data from backups
+- Collect table statistics (`ANALYZE`), which a restore does not bring back
 - Create SCRAM tokens for PostgreSQL 14+ compatibility
 - Start all containers
 
@@ -407,6 +408,13 @@ docker exec -it keycloak-db pg_dumpall -U keycloak > /path/to/backup/keycloak_up
 
     ```bash
     cat keycloak_upgrade_backup.sql | docker exec -i keycloak-db psql -U keycloak
+    ```
+
+    A restored database has no table statistics, and until PostgreSQL collects them large queries can be very slow, such as an applicant's list of proposals. Collect them now:
+
+    ```bash
+    docker exec -i waldur-db psql -U waldur -c 'ANALYZE;'
+    docker exec -i keycloak-db psql -U keycloak -c 'ANALYZE;'
     ```
 
 7. **Create SCRAM tokens** *(for PostgreSQL 14+)*
