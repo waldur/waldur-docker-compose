@@ -47,6 +47,9 @@ x-mastermind-environment:
   # config/waldur-mastermind/catalog/ is mounted at /etc/waldur/catalog.
   - WALDUR_OFFERINGS_FILE=${WALDUR_OFFERINGS_FILE:-/etc/waldur/catalog/offerings.yaml}
   - WALDUR_OFFERINGS_PRUNE=${WALDUR_OFFERINGS_PRUNE:-none}
+  # Confirms an upgrade that removes the AWS and DigitalOcean plugins while the
+  # database still lists their machines. See .env.example.
+  - WALDUR_FORGET_AWS_DIGITALOCEAN_RESOURCES=${WALDUR_FORGET_AWS_DIGITALOCEAN_RESOURCES:-}
   - KEYCLOAK_SECRET=${KEYCLOAK_SECRET}
   - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT}
   # Memory tuning. Defaults match the image; override in .env to retune.
